@@ -1,0 +1,19 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+      - run: dart pub global activate fvm
+      - run: fvm flutter pub get
+      - run: fvm dart format --set-exit-if-changed .
+      - run: fvm flutter analyze
+      - run: fvm flutter test --coverage

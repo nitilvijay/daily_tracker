@@ -1,0 +1,25 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+.pub/
+build/
+
+# FVM
+.fvm/
+.fvm/flutter_sdk
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated plugin symlinks
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Coverage
+coverage/

@@ -1,0 +1,43 @@
+# Daily Tracker
+
+Offline-first mobile Flutter app for tracking daily tasks from freeform text and voice, with LLM parsing into structured task entries.
+
+## Features
+
+- Text composer and voice capture (`speech_to_text`)
+- Direct app-to-LLM parse flow with fallback parser
+- Local persistence via Hive
+- Offline queue for pending parse requests
+- Daily / Weekly / Monthly views
+- Category totals for weekly and monthly windows
+
+## Setup (FVM)
+
+```bash
+fvm flutter pub get
+fvm flutter run
+```
+
+## Test & Quality
+
+```bash
+fvm flutter analyze
+fvm flutter test --coverage
+fvm dart format --set-exit-if-changed .
+```
+
+## LLM Configuration
+
+- `LlmService` currently points to `https://example.com/parse`.
+- Store runtime API key using `LlmService.saveApiKey(...)` (backed by `flutter_secure_storage`).
+- Request shape:
+  - `{ "text": "...", "locale": "en-US", "context": { "defaultDate": "YYYY-MM-DD" } }`
+
+## Project Structure
+
+- `lib/models/task.dart`
+- `lib/services/*`
+- `lib/state/providers.dart`
+- `lib/screens/*`
+- `lib/widgets/*`
+- `.github/workflows/ci.yml`

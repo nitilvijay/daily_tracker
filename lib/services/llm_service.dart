@@ -1,0 +1,222 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
+
+import '../models/task.dart';
+import 'icon_service.dart';
+
+class LlmService {
+  LlmService({
+    required this.endpoint,
+    required this.iconService,
+    FlutterSecureStorage? secureStorage,
+    http.Client? client,
+  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage(),
+       _client = client ?? http.Client();
+
+  final String endpoint;
+  final IconService iconService;
+  final FlutterSecureStorage _secureStorage;
+  final http.Client _client;
+  final Uuid _uuid = const Uuid();
+
+  Future<void> saveApiKey(String value) async {
+    await _secureStorage.write(key: 'llm_api_key', value: value);
+  }
+
+  Future<String?> readApiKey() => _secureStorage.read(key: 'llm_api_key');
+
+  Future<TrackerTask> parseTask({
+    required String text,
+    required DateTime defaultDate,
+    String source = 'text',
+  }) async {
+    String? apiKey;
+    try {
+      apiKey = await readApiKey();
+    } catch (_) {
+      apiKey = null;
+    }
+    if (apiKey == null || apiKey.isEmpty) {
+      return _fallbackParse(
+        text: text,
+        defaultDate: defaultDate,
+        source: source,
+      );
+    }
+
+    final payload = {
+      'text': text,
+      'locale': 'en-US',
+      'context': {'defaultDate': _dateString(defaultDate)},
+    };
+
+    try {
+      final response = await _client.post(
+        Uri.parse(endpoint),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $apiKey',
+        },
+        body: jsonEncode(payload),
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        return _fromLlmJson(
+          decoded,
+          text: text,
+          source: source,
+          defaultDate: defaultDate,
+        );
+      }
+    } catch (_) {
+      // Fallback below.
+    }
+
+    return _fallbackParse(text: text, defaultDate: defaultDate, source: source);
+  }
+
+  TrackerTask _fromLlmJson(
+    Map<String, dynamic> map, {
+    required String text,
+    required String source,
+    required DateTime defaultDate,
+  }) {
+    final now = DateTime.now();
+    final category = (map['category'] as String?) ?? 'personal';
+    final iconKey =
+        (map['icon_key'] as String?) ??
+        iconService.defaultIconForCategory(category);
+    final task = TrackerTask(
+      id: _uuid.v4(),
+      title: (map['title'] as String?)?.trim().isNotEmpty == true
+          ? (map['title'] as String).trim()
+          : 'Untitled task',
+      category: kTaskCategories.contains(category) ? category : 'personal',
+      date:
+          DateTime.tryParse((map['date'] as String?) ?? '') ??
+          DateTime(defaultDate.year, defaultDate.month, defaultDate.day),
+      startTime: _parseTime(map['start_time'] as String?),
+      durationMinutes: (map['duration_minutes'] as int?) ?? 30,
+      summary: (map['summary'] as String?) ?? text,
+      iconKey: iconKey,
+      source: source,
+      rawText: text,
+      createdAt: now,
+      updatedAt: now,
+      syncStatus: 'synced',
+    );
+
+    final validationError = task.validate();
+    if (validationError != null) {
+      return _fallbackParse(
+        text: text,
+        defaultDate: defaultDate,
+        source: source,
+      );
+    }
+    return task;
+  }
+
+  TrackerTask _fallbackParse({
+    required String text,
+    required DateTime defaultDate,
+    required String source,
+  }) {
+    final now = DateTime.now();
+    final lower = text.toLowerCase();
+    final category = _inferCategory(lower);
+    final duration = _inferDuration(lower) ?? 30;
+    final inferredDate = lower.contains('yesterday')
+        ? DateTime(defaultDate.year, defaultDate.month, defaultDate.day - 1)
+        : DateTime(defaultDate.year, defaultDate.month, defaultDate.day);
+
+    return TrackerTask(
+      id: _uuid.v4(),
+      title: text.split('.').first.trim().isEmpty
+          ? 'Untitled task'
+          : text.split('.').first.trim(),
+      category: category,
+      date: inferredDate,
+      startTime: _inferStartTime(lower),
+      durationMinutes: duration.clamp(5, 1440),
+      summary: text,
+      iconKey: iconService.defaultIconForCategory(category),
+      source: source,
+      rawText: text,
+      createdAt: now,
+      updatedAt: now,
+      syncStatus: 'pending_parse',
+    );
+  }
+
+  String _inferCategory(String lower) {
+    if (lower.contains('work') ||
+        lower.contains('meeting') ||
+        lower.contains('client')) {
+      return 'work';
+    }
+    if (lower.contains('run') ||
+        lower.contains('gym') ||
+        lower.contains('walk')) {
+      return 'health';
+    }
+    if (lower.contains('study') ||
+        lower.contains('read') ||
+        lower.contains('course')) {
+      return 'study';
+    }
+    if (lower.contains('buy') ||
+        lower.contains('shop') ||
+        lower.contains('grocery')) {
+      return 'errands';
+    }
+    if (lower.contains('focus') || lower.contains('deep work')) {
+      return 'focus';
+    }
+    return 'personal';
+  }
+
+  int? _inferDuration(String lower) {
+    final regex = RegExp(r'(\d+)\s*(min|mins|minutes|hour|hours|hr|hrs)');
+    final match = regex.firstMatch(lower);
+    if (match == null) return null;
+    final value = int.tryParse(match.group(1) ?? '');
+    final unit = match.group(2) ?? '';
+    if (value == null) return null;
+    if (unit.startsWith('h')) return value * 60;
+    return value;
+  }
+
+  TimeOfDay? _inferStartTime(String lower) {
+    final regex = RegExp(r'(\d{1,2}):(\d{2})');
+    final match = regex.firstMatch(lower);
+    if (match == null) return null;
+    final hour = int.tryParse(match.group(1)!);
+    final minute = int.tryParse(match.group(2)!);
+    if (hour == null || minute == null) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  TimeOfDay? _parseTime(String? value) {
+    if (value == null || value.isEmpty) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _dateString(DateTime date) {
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).toIso8601String().split('T').first;
+  }
+}
