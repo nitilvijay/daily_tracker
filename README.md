@@ -13,6 +13,21 @@ Offline-first mobile Flutter app for tracking daily tasks from freeform text and
 
 ## Setup (FVM)
 
+1. Create env file:
+
+```bash
+cp .env.example .env
+```
+
+2. Set values in `.env`:
+
+```env
+GEMINI_API_KEY=your_key_here
+GEMINI_PARSE_ENDPOINT=https://your-backend-or-gateway/parse
+```
+
+3. Run:
+
 ```bash
 fvm flutter pub get
 fvm flutter run
@@ -28,10 +43,10 @@ fvm dart format --set-exit-if-changed .
 
 ## LLM Configuration
 
-- `LlmService` currently points to `https://example.com/parse`.
-- Store runtime API key using `LlmService.saveApiKey(...)` (backed by `flutter_secure_storage`).
-- Request shape:
-  - `{ "text": "...", "locale": "en-US", "context": { "defaultDate": "YYYY-MM-DD" } }`
+- API key is read in this order:
+  1. secure storage (`LlmService.saveApiKey`)
+  2. `.env` value `GEMINI_API_KEY`
+- Parse endpoint comes from `.env` key `GEMINI_PARSE_ENDPOINT`.
 
 ## Project Structure
 

@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/task.dart';
@@ -14,8 +15,17 @@ final iconServiceProvider = Provider<IconService>((ref) => IconService());
 final voiceServiceProvider = Provider<VoiceService>((ref) => VoiceService());
 
 final llmServiceProvider = Provider<LlmService>((ref) {
+  String? envEndpoint;
+  try {
+    envEndpoint = dotenv.maybeGet('GEMINI_PARSE_ENDPOINT');
+  } catch (_) {
+    envEndpoint = null;
+  }
+  final endpoint = (envEndpoint?.trim().isNotEmpty ?? false)
+      ? envEndpoint!.trim()
+      : 'https://example.com/parse';
   return LlmService(
-    endpoint: 'https://example.com/parse',
+    endpoint: endpoint,
     iconService: ref.read(iconServiceProvider),
   );
 });
