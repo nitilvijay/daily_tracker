@@ -5,7 +5,7 @@ Offline-first mobile Flutter app for tracking daily tasks from freeform text and
 ## Features
 
 - Text composer and voice capture (`speech_to_text`)
-- Direct app-to-LLM parse flow with fallback parser
+- Direct on-device app-to-Gemini parse flow (no backend required)
 - Local persistence via Hive
 - Offline queue for pending parse requests
 - Daily / Weekly / Monthly views
@@ -23,7 +23,7 @@ cp .env.example .env
 
 ```env
 GEMINI_API_KEY=your_key_here
-GEMINI_PARSE_ENDPOINT=https://your-backend-or-gateway/parse
+GEMINI_PARSE_ENDPOINT=https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent
 ```
 
 3. Run:
@@ -46,7 +46,8 @@ fvm dart format --set-exit-if-changed .
 - API key is read in this order:
   1. secure storage (`LlmService.saveApiKey`)
   2. `.env` value `GEMINI_API_KEY`
-- Parse endpoint comes from `.env` key `GEMINI_PARSE_ENDPOINT`.
+- Endpoint comes from `.env` key `GEMINI_PARSE_ENDPOINT`.
+- Service calls Gemini `generateContent` and requests JSON-only output.
 
 ## Project Structure
 

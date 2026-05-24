@@ -56,36 +56,139 @@ class LlmService {
       );
     }
 
+    final prompt =
+        '''
+You are a task extraction service.
+Return ONLY valid JSON with keys:
+- title (string)
+- category (one of work, health, personal, study, errands, focus)
+- date (YYYY-MM-DD)
+- start_time (HH:MM or null)
+- duration_minutes (integer)
+- summary (string)
+- icon_key (snake_case string)
+
+Input text: "$text"
+Default date: ${_dateString(defaultDate)}
+''';
+
     final payload = {
-      'text': text,
-      'locale': 'en-US',
-      'context': {'defaultDate': _dateString(defaultDate)},
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': prompt},
+          ],
+        },
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
+        'temperature': 0.2,
+      },
     };
 
     try {
       final response = await _client.post(
         Uri.parse(endpoint),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $apiKey',
-        },
+        headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
         body: jsonEncode(payload),
       );
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        return _fromLlmJson(
-          decoded,
-          text: text,
-          source: source,
-          defaultDate: defaultDate,
-        );
+        final llmJson = _extractGeminiJson(decoded);
+        if (llmJson != null) {
+          return _fromLlmJson(
+            llmJson,
+            text: text,
+            source: source,
+            defaultDate: defaultDate,
+          );
+        }
       }
     } catch (_) {
       // Fallback below.
     }
 
     return _fallbackParse(text: text, defaultDate: defaultDate, source: source);
+  }
+
+  Map<String, dynamic>? _extractGeminiJson(Map<String, dynamic> response) {
+    final candidates = response['candidates'];
+    if (candidates is! List || candidates.isEmpty) {
+      return null;
+    }
+    final first = candidates.first;
+    if (first is! Map<String, dynamic>) {
+      return null;
+    }
+    final content = first['content'];
+    if (content is! Map<String, dynamic>) {
+      return null;
+    }
+    final parts = content['parts'];
+    if (parts is! List || parts.isEmpty) {
+      return null;
+    }
+    final firstPart = parts.first;
+    if (firstPart is! Map<String, dynamic>) {
+      return null;
+    }
+    final text = firstPart['text'];
+    if (text is! String || text.trim().isEmpty) {
+      return null;
+    }
+
+    final cleaned = _stripCodeFences(text.trim());
+    try {
+      final direct = jsonDecode(cleaned);
+      if (direct is Map<String, dynamic>) {
+        return direct;
+      }
+    } catch (_) {
+      final extracted = _extractFirstJsonObject(cleaned);
+      if (extracted != null) {
+        try {
+          final parsed = jsonDecode(extracted);
+          if (parsed is Map<String, dynamic>) {
+            return parsed;
+          }
+        } catch (_) {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  String _stripCodeFences(String input) {
+    final trimmed = input.trim();
+    if (trimmed.startsWith('```')) {
+      final lines = trimmed.split('\n').toList();
+      if (lines.isNotEmpty && lines.first.startsWith('```')) {
+        lines.removeAt(0);
+      }
+      if (lines.isNotEmpty && lines.last.trim() == '```') {
+        lines.removeLast();
+      }
+      return lines.join('\n').trim();
+    }
+    return trimmed;
+  }
+
+  String? _extractFirstJsonObject(String input) {
+    final start = input.indexOf('{');
+    if (start == -1) return null;
+    var depth = 0;
+    for (var i = start; i < input.length; i++) {
+      final char = input[i];
+      if (char == '{') depth++;
+      if (char == '}') depth--;
+      if (depth == 0) {
+        return input.substring(start, i + 1);
+      }
+    }
+    return null;
   }
 
   TrackerTask _fromLlmJson(
@@ -99,6 +202,7 @@ class LlmService {
     final iconKey =
         (map['icon_key'] as String?) ??
         iconService.defaultIconForCategory(category);
+    final duration = _parseDuration(map['duration_minutes']);
     final task = TrackerTask(
       id: _uuid.v4(),
       title: (map['title'] as String?)?.trim().isNotEmpty == true
@@ -109,7 +213,7 @@ class LlmService {
           DateTime.tryParse((map['date'] as String?) ?? '') ??
           DateTime(defaultDate.year, defaultDate.month, defaultDate.day),
       startTime: _parseTime(map['start_time'] as String?),
-      durationMinutes: (map['duration_minutes'] as int?) ?? 30,
+      durationMinutes: duration ?? 30,
       summary: (map['summary'] as String?) ?? text,
       iconKey: iconKey,
       source: source,
@@ -128,6 +232,12 @@ class LlmService {
       );
     }
     return task;
+  }
+
+  int? _parseDuration(dynamic value) {
+    if (value is int) return value;
+    if (value is String) return int.tryParse(value);
+    return null;
   }
 
   TrackerTask _fallbackParse({
