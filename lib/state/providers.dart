@@ -57,23 +57,28 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
     state = _storage.allTasks();
   }
 
-  Future<void> addRawInput({
+  Future<ParseStatus> addRawInput({
     required String text,
     required String source,
-    required bool online,
   }) async {
-    if (!online) {
-      final id = DateTime.now().microsecondsSinceEpoch.toString();
-      await _storage.enqueueRawText(id: id, text: text, source: source);
-      return;
-    }
-    final task = await _llmService.parseTask(
+    final result = await _llmService.parseTask(
       text: text,
       defaultDate: DateTime.now(),
       source: source,
     );
+    final task = result.task;
     await _storage.putTask(task);
+    if (task.syncStatus == 'pending_parse') {
+      final queueId = DateTime.now().microsecondsSinceEpoch.toString();
+      await _storage.enqueueRawText(
+        id: queueId,
+        text: text,
+        source: source,
+        taskId: task.id,
+      );
+    }
     await load();
+    return result.status;
   }
 
   Future<void> processQueue() async {
@@ -82,11 +87,19 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
       final text = (item['text'] as String?) ?? '';
       if (text.isEmpty) continue;
       final source = (item['source'] as String?) ?? 'text';
-      final parsed = await _llmService.parseTask(
+      final result = await _llmService.parseTask(
         text: text,
         defaultDate: DateTime.now(),
         source: source,
       );
+      final parsed = result.task;
+      final taskId = item['task_id'] as String?;
+      if (parsed.syncStatus == 'pending_parse') {
+        continue;
+      }
+      if (taskId != null && taskId.isNotEmpty) {
+        await _storage.deleteTask(taskId);
+      }
       await _storage.putTask(parsed);
       await _storage.dequeue((item['id'] as String?) ?? '');
     }

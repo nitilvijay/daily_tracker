@@ -9,6 +9,15 @@ import 'package:uuid/uuid.dart';
 import '../models/task.dart';
 import 'icon_service.dart';
 
+enum ParseStatus { success, geminiUnreachable, missingApiKey }
+
+class ParseResult {
+  const ParseResult({required this.task, required this.status});
+
+  final TrackerTask task;
+  final ParseStatus status;
+}
+
 class LlmService {
   LlmService({
     required this.endpoint,
@@ -30,7 +39,7 @@ class LlmService {
 
   Future<String?> readApiKey() => _secureStorage.read(key: 'llm_api_key');
 
-  Future<TrackerTask> parseTask({
+  Future<ParseResult> parseTask({
     required String text,
     required DateTime defaultDate,
     String source = 'text',
@@ -49,10 +58,13 @@ class LlmService {
       }
     }
     if (apiKey == null || apiKey.isEmpty) {
-      return _fallbackParse(
-        text: text,
-        defaultDate: defaultDate,
-        source: source,
+      return ParseResult(
+        task: _fallbackParse(
+          text: text,
+          defaultDate: defaultDate,
+          source: source,
+        ),
+        status: ParseStatus.missingApiKey,
       );
     }
 
@@ -98,11 +110,14 @@ Default date: ${_dateString(defaultDate)}
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final llmJson = _extractGeminiJson(decoded);
         if (llmJson != null) {
-          return _fromLlmJson(
-            llmJson,
-            text: text,
-            source: source,
-            defaultDate: defaultDate,
+          return ParseResult(
+            task: _fromLlmJson(
+              llmJson,
+              text: text,
+              source: source,
+              defaultDate: defaultDate,
+            ),
+            status: ParseStatus.success,
           );
         }
       }
@@ -110,7 +125,14 @@ Default date: ${_dateString(defaultDate)}
       // Fallback below.
     }
 
-    return _fallbackParse(text: text, defaultDate: defaultDate, source: source);
+    return ParseResult(
+      task: _fallbackParse(
+        text: text,
+        defaultDate: defaultDate,
+        source: source,
+      ),
+      status: ParseStatus.geminiUnreachable,
+    );
   }
 
   Map<String, dynamic>? _extractGeminiJson(Map<String, dynamic> response) {

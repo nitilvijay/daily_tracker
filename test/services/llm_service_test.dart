@@ -9,13 +9,14 @@ void main() {
       iconService: IconService(),
     );
 
-    final task = await service.parseTask(
+    final result = await service.parseTask(
       text: 'Worked on client bugfix for 2 hours',
       defaultDate: DateTime(2026, 5, 24),
     );
 
-    expect(task.title, contains('Worked on client bugfix'));
-    expect(task.category, 'work');
-    expect(task.durationMinutes, 120);
+    expect(result.status, ParseStatus.missingApiKey);
+    expect(result.task.title, contains('Worked on client bugfix'));
+    expect(result.task.category, 'work');
+    expect(result.task.durationMinutes, 120);
   });
 }

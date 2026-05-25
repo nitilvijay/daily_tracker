@@ -40,11 +40,13 @@ class StorageService {
     required String id,
     required String text,
     required String source,
+    String? taskId,
   }) async {
     await _queue.put(id, {
       'id': id,
       'text': text,
       'source': source,
+      'task_id': taskId,
       'created_at': DateTime.now().toIso8601String(),
     });
   }
