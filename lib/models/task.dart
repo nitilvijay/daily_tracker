@@ -26,6 +26,7 @@ class TrackerTask {
     required this.createdAt,
     required this.updatedAt,
     this.syncStatus = 'synced',
+    this.goalId,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class TrackerTask {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String syncStatus;
+  final String? goalId;
 
   TrackerTask copyWith({
     String? title,
@@ -54,6 +56,7 @@ class TrackerTask {
     String? rawText,
     DateTime? updatedAt,
     String? syncStatus,
+    String? goalId,
   }) {
     return TrackerTask(
       id: id,
@@ -69,6 +72,7 @@ class TrackerTask {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       syncStatus: syncStatus ?? this.syncStatus,
+      goalId: goalId ?? this.goalId,
     );
   }
 
@@ -100,6 +104,7 @@ class TrackerTask {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
       'sync_status': syncStatus,
+      'goal_id': goalId,
     };
   }
 
@@ -124,6 +129,7 @@ class TrackerTask {
         (map['updated_at'] as String?) ?? DateTime.now().toIso8601String(),
       ),
       syncStatus: (map['sync_status'] as String?) ?? 'synced',
+      goalId: map['goal_id'] as String?,
     );
   }
 

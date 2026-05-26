@@ -11,6 +11,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   await container.read(storageServiceProvider).init();
   await container.read(tasksControllerProvider.notifier).load();
+  await container.read(goalsControllerProvider.notifier).load();
 
   runApp(UncontrolledProviderScope(container: container, child: const MyApp()));
 }

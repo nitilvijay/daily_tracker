@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../screens/day_timeline_screen.dart';
 import '../services/icon_service.dart';
 import '../widgets/category_totals.dart';
 
@@ -9,10 +10,14 @@ class MonthlyView extends StatelessWidget {
     super.key,
     required this.tasks,
     required this.iconService,
+    required this.onDelete,
+    required this.showSummary,
   });
 
   final List<TrackerTask> tasks;
   final IconService iconService;
+  final Future<void> Function(String id) onDelete;
+  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,6 @@ class MonthlyView extends StatelessWidget {
     final monthTasks = tasks
         .where((t) => t.date.year == now.year && t.date.month == now.month)
         .toList();
-
     final byDay = <int, int>{};
     for (final task in monthTasks) {
       byDay.update(
@@ -43,20 +47,34 @@ class MonthlyView extends StatelessWidget {
             children: List.generate(daysInMonth, (index) {
               final day = index + 1;
               final total = byDay[day] ?? 0;
-              return Container(
-                width: 64,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  color: total == 0
-                      ? Colors.grey.shade200
-                      : Colors.blue.shade100,
+              final date = DateTime(now.year, now.month, day);
+              return InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => DayTimelineScreen(
+                      date: date,
+                      tasks: tasks,
+                      iconService: iconService,
+                      onDelete: onDelete,
+                      showSummary: showSummary,
+                    ),
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    Text('$day'),
-                    Text('${total}m', style: const TextStyle(fontSize: 11)),
-                  ],
+                child: Container(
+                  width: 64,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: total == 0
+                        ? Colors.grey.shade200
+                        : Colors.blue.shade100,
+                  ),
+                  child: Column(
+                    children: [
+                      Text('$day'),
+                      Text('${total}m', style: const TextStyle(fontSize: 11)),
+                    ],
+                  ),
                 ),
               );
             }),

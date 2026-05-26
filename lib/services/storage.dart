@@ -5,15 +5,18 @@ import '../models/task.dart';
 class StorageService {
   static const _tasksBox = 'tasks';
   static const _queueBox = 'pending_queue';
+  static const _goalsBox = 'goals';
 
   Future<void> init() async {
     await Hive.initFlutter();
     await Hive.openBox<Map>(_tasksBox);
     await Hive.openBox<Map>(_queueBox);
+    await Hive.openBox<Map>(_goalsBox);
   }
 
   Box<Map> get _tasks => Hive.box<Map>(_tasksBox);
   Box<Map> get _queue => Hive.box<Map>(_queueBox);
+  Box<Map> get _goals => Hive.box<Map>(_goalsBox);
 
   Future<void> putTask(TrackerTask task) async {
     await _tasks.put(task.id, task.toMap());
@@ -56,4 +59,10 @@ class StorageService {
   Future<void> dequeue(String id) async {
     await _queue.delete(id);
   }
+
+  Future<void> putGoal(Map<String, dynamic> goalMap) async {
+    await _goals.put(goalMap['id'] as String, goalMap);
+  }
+
+  List<Map<dynamic, dynamic>> allGoals() => _goals.values.toList();
 }

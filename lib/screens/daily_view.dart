@@ -10,33 +10,38 @@ class DailyView extends StatelessWidget {
     required this.tasks,
     required this.iconService,
     required this.onDelete,
+    required this.date,
+    required this.showSummary,
   });
 
   final List<TrackerTask> tasks;
   final IconService iconService;
   final Future<void> Function(String id) onDelete;
+  final DateTime date;
+  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = tasks
+    final dayTasks = tasks
         .where(
           (t) =>
-              t.date.year == now.year &&
-              t.date.month == now.month &&
-              t.date.day == now.day,
+              t.date.year == date.year &&
+              t.date.month == date.month &&
+              t.date.day == date.day,
         )
         .toList();
-    if (today.isEmpty) return const Center(child: Text('No tasks for today'));
-
+    if (dayTasks.isEmpty) {
+      return const Center(child: Text('No tasks for this day'));
+    }
     return ListView.builder(
-      itemCount: today.length,
+      itemCount: dayTasks.length,
       itemBuilder: (context, index) {
-        final task = today[index];
+        final task = dayTasks[index];
         return TaskCard(
           task: task,
           iconService: iconService,
           onDelete: () => onDelete(task.id),
+          showSummary: showSummary,
         );
       },
     );

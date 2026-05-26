@@ -2,6 +2,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/goal.dart';
 import '../models/task.dart';
 import '../services/icon_service.dart';
 import '../services/llm_service.dart';
@@ -42,6 +43,11 @@ final tasksControllerProvider =
       );
     });
 
+final goalsControllerProvider =
+    StateNotifierProvider<GoalsController, List<DailyGoal>>((ref) {
+      return GoalsController(storage: ref.read(storageServiceProvider));
+    });
+
 class TasksController extends StateNotifier<List<TrackerTask>> {
   TasksController({
     required StorageService storage,
@@ -57,28 +63,33 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
     state = _storage.allTasks();
   }
 
-  Future<ParseStatus> addRawInput({
+  Future<ParseResult> parseInput({
     required String text,
     required String source,
-  }) async {
-    final result = await _llmService.parseTask(
+  }) {
+    return _llmService.parseTask(
       text: text,
       defaultDate: DateTime.now(),
       source: source,
     );
-    final task = result.task;
+  }
+
+  Future<void> saveParsedTask({
+    required ParseResult result,
+    String? goalId,
+  }) async {
+    final task = result.task.copyWith(goalId: goalId);
     await _storage.putTask(task);
     if (task.syncStatus == 'pending_parse') {
       final queueId = DateTime.now().microsecondsSinceEpoch.toString();
       await _storage.enqueueRawText(
         id: queueId,
-        text: text,
-        source: source,
+        text: task.rawText,
+        source: task.source,
         taskId: task.id,
       );
     }
     await load();
-    return result.status;
   }
 
   Future<void> processQueue() async {
@@ -94,9 +105,7 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
       );
       final parsed = result.task;
       final taskId = item['task_id'] as String?;
-      if (parsed.syncStatus == 'pending_parse') {
-        continue;
-      }
+      if (parsed.syncStatus == 'pending_parse') continue;
       if (taskId != null && taskId.isNotEmpty) {
         await _storage.deleteTask(taskId);
       }
@@ -108,6 +117,23 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
 
   Future<void> deleteTask(String id) async {
     await _storage.deleteTask(id);
+    await load();
+  }
+}
+
+class GoalsController extends StateNotifier<List<DailyGoal>> {
+  GoalsController({required StorageService storage})
+    : _storage = storage,
+      super(const []);
+
+  final StorageService _storage;
+
+  Future<void> load() async {
+    state = _storage.allGoals().map(DailyGoal.fromMap).toList();
+  }
+
+  Future<void> addGoal(DailyGoal goal) async {
+    await _storage.putGoal(goal.toMap());
     await load();
   }
 }

@@ -7,14 +7,16 @@ class Composer extends StatelessWidget {
     required this.transcript,
     required this.isListening,
     required this.onSubmit,
-    required this.onMicPressed,
+    required this.onMicHoldStart,
+    required this.onMicHoldEnd,
   });
 
   final TextEditingController controller;
   final String transcript;
   final bool isListening;
   final VoidCallback onSubmit;
-  final VoidCallback onMicPressed;
+  final VoidCallback onMicHoldStart;
+  final VoidCallback onMicHoldEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class Composer extends StatelessWidget {
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
-                hintText: 'What did you do?',
+                hintText: 'Log your work quickly...',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -44,11 +46,23 @@ class Composer extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                IconButton(
-                  onPressed: onMicPressed,
-                  icon: Icon(isListening ? Icons.mic : Icons.mic_none),
+                GestureDetector(
+                  onLongPressStart: (_) => onMicHoldStart(),
+                  onLongPressEnd: (_) => onMicHoldEnd(),
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: isListening
+                        ? Colors.red.shade100
+                        : Colors.blue.shade100,
+                    child: Icon(isListening ? Icons.mic : Icons.mic_none),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Hold to speak. Release to pause. Hold again to continue.',
+                  ),
+                ),
                 FilledButton(onPressed: onSubmit, child: const Text('Add')),
               ],
             ),

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/task.dart';
+import '../screens/day_timeline_screen.dart';
 import '../services/icon_service.dart';
 import '../widgets/category_totals.dart';
-import '../widgets/task_card.dart';
 
 class WeeklyView extends StatelessWidget {
   const WeeklyView({
@@ -12,11 +12,13 @@ class WeeklyView extends StatelessWidget {
     required this.tasks,
     required this.iconService,
     required this.onDelete,
+    required this.showSummary,
   });
 
   final List<TrackerTask> tasks;
   final IconService iconService;
   final Future<void> Function(String id) onDelete;
+  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -29,35 +31,36 @@ class WeeklyView extends StatelessWidget {
           day.isBefore(end);
     }).toList();
 
-    final grouped = <String, List<TrackerTask>>{};
-    for (final task in weekTasks) {
-      final key = DateFormat('EEE, MMM d').format(task.date);
-      grouped.putIfAbsent(key, () => []).add(task);
-    }
-
     return ListView(
       children: [
         CategoryTotals(tasks: weekTasks, title: 'Weekly category totals'),
-        if (grouped.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('No tasks this week'),
-          )
-        else
-          ...grouped.entries.map((entry) {
-            return ExpansionTile(
-              title: Text(entry.key),
-              children: entry.value
-                  .map(
-                    (task) => TaskCard(
-                      task: task,
-                      iconService: iconService,
-                      onDelete: () => onDelete(task.id),
-                    ),
-                  )
-                  .toList(),
-            );
-          }),
+        ...List.generate(7, (index) {
+          final date = DateTime(start.year, start.month, start.day + index);
+          final total = weekTasks
+              .where(
+                (t) =>
+                    t.date.year == date.year &&
+                    t.date.month == date.month &&
+                    t.date.day == date.day,
+              )
+              .fold<int>(0, (sum, t) => sum + t.durationMinutes);
+          return ListTile(
+            title: Text(DateFormat('EEE, MMM d').format(date)),
+            subtitle: Text('${total}m logged'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => DayTimelineScreen(
+                  date: date,
+                  tasks: tasks,
+                  iconService: iconService,
+                  onDelete: onDelete,
+                  showSummary: showSummary,
+                ),
+              ),
+            ),
+          );
+        }),
       ],
     );
   }
