@@ -35,31 +35,57 @@ final connectivityProvider = StreamProvider<List<ConnectivityResult>>((ref) {
   return Connectivity().onConnectivityChanged;
 });
 
-final geminiStatusProvider = StateProvider<ParseStatus>((ref) => ParseStatus.success);
+class GeminiStatusNotifier extends StateNotifier<ParseStatus> {
+  GeminiStatusNotifier({required LlmService llmService})
+      : _llmService = llmService,
+        super(ParseStatus.success) {
+    checkStatus();
+  }
+
+  final LlmService _llmService;
+
+  Future<void> checkStatus() async {
+    final key = await _llmService.readApiKey();
+    if (key == null || key.trim().isEmpty) {
+      state = ParseStatus.missingApiKey;
+    } else {
+      state = ParseStatus.success;
+    }
+  }
+
+  void setStatus(ParseStatus status) {
+    state = status;
+  }
+}
+
+final geminiStatusProvider =
+    StateNotifierProvider<GeminiStatusNotifier, ParseStatus>((ref) {
+  return GeminiStatusNotifier(llmService: ref.watch(llmServiceProvider));
+});
 
 final tasksControllerProvider =
     StateNotifierProvider<TasksController, List<TrackerTask>>((ref) {
-      return TasksController(
-        storage: ref.read(storageServiceProvider),
-        llmService: ref.read(llmServiceProvider),
-        ref: ref,
-      );
-    });
+  return TasksController(
+    storage: ref.read(storageServiceProvider),
+    llmService: ref.read(llmServiceProvider),
+    ref: ref,
+  );
+});
 
 final goalsControllerProvider =
     StateNotifierProvider<GoalsController, List<Goal>>((ref) {
-      return GoalsController(storage: ref.read(storageServiceProvider));
-    });
+  return GoalsController(storage: ref.read(storageServiceProvider));
+});
 
 class TasksController extends StateNotifier<List<TrackerTask>> {
   TasksController({
     required StorageService storage,
     required LlmService llmService,
     required Ref ref,
-  }) : _storage = storage,
-       _llmService = llmService,
-       _ref = ref,
-       super(const []);
+  })  : _storage = storage,
+        _llmService = llmService,
+        _ref = ref,
+        super(const []);
 
   final StorageService _storage;
   final LlmService _llmService;
@@ -78,7 +104,7 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
       defaultDate: DateTime.now(),
       source: source,
     );
-    _ref.read(geminiStatusProvider.notifier).state = result.status;
+    _ref.read(geminiStatusProvider.notifier).setStatus(result.status);
     return result;
   }
 
@@ -117,7 +143,7 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
         defaultDate: DateTime.now(),
         source: source,
       );
-      _ref.read(geminiStatusProvider.notifier).state = result.status;
+      _ref.read(geminiStatusProvider.notifier).setStatus(result.status);
       final parsed = result.task;
       final taskId = item['task_id'] as String?;
       if (parsed.syncStatus == 'pending_parse') continue;
@@ -162,8 +188,8 @@ final topCategoriesProvider = Provider<List<String>>((ref) {
 
 class GoalsController extends StateNotifier<List<Goal>> {
   GoalsController({required StorageService storage})
-    : _storage = storage,
-      super(const []);
+      : _storage = storage,
+        super(const []);
 
   final StorageService _storage;
 

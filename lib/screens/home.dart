@@ -377,6 +377,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           FilledButton(
             onPressed: () async {
               await llmService.saveApiKey(controller.text.trim());
+              // Refresh the status immediately
+              ref.read(geminiStatusProvider.notifier).checkStatus();
               if (mounted) {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
