@@ -55,14 +55,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
-    final parseResult = await ref.read(tasksControllerProvider.notifier).parseInput(
-          text: text,
-          source: _usedVoiceInCurrentEntry ? 'voice' : 'text',
-        );
+    final parseResult =
+        await ref.read(tasksControllerProvider.notifier).parseInput(
+              text: text,
+              source: _usedVoiceInCurrentEntry ? 'voice' : 'text',
+            );
 
     final goalId = await _showGoalPicker();
-    final task =
-        await ref.read(tasksControllerProvider.notifier).saveParsedTask(
+    final task = await ref.read(tasksControllerProvider.notifier).saveParsedTask(
           result: parseResult,
           goalId: goalId,
         );
@@ -149,7 +149,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (!mounted || !_isListening || !_acceptVoiceUpdates) return;
         final combined = value.trim().isEmpty
             ? _voiceSessionBaseText
-            : '${_voiceSessionBaseText.isEmpty ? '' : '$_voiceSessionBaseText '}$value'.trim();
+            : '${_voiceSessionBaseText.isEmpty ? '' : '$_voiceSessionBaseText '}$value'
+                .trim();
 
         _controller.value = TextEditingValue(
           text: combined,
@@ -268,63 +269,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
+  }
+
   Future<void> _showGoalsDetailDialog(
       List<Goal> goals, List<TrackerTask> tasks) async {
-  ...
-  }
-
-  Future<void> _showApiKeyDialog() async {
-    final llmService = ref.read(llmServiceProvider);
-    final currentKey = await llmService.readApiKey() ?? '';
-    final controller = TextEditingController(text: currentKey);
-
-    if (!mounted) return;
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Gemini API Settings'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Enter your Gemini API key to enable AI task parsing.',
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'API Key',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.key),
-              ),
-              obscureText: true,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await llmService.saveApiKey(controller.text.trim());
-              if (mounted) {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('API Key saved successfully')),
-                );
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -385,6 +333,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showApiKeyDialog() async {
+    final llmService = ref.read(llmServiceProvider);
+    final currentKey = await llmService.readApiKey() ?? '';
+    final controller = TextEditingController(text: currentKey);
+
+    if (!mounted) return;
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Gemini API Settings'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Enter your Gemini API key to enable AI task parsing.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: 'API Key',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.key),
+              ),
+              obscureText: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await llmService.saveApiKey(controller.text.trim());
+              if (mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('API Key saved successfully')),
+                );
+              }
+            },
+            child: const Text('Save'),
           ),
         ],
       ),
