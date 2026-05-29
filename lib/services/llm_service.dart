@@ -12,10 +12,17 @@ import 'icon_service.dart';
 enum ParseStatus { success, geminiUnreachable, missingApiKey }
 
 class ParseResult {
-  const ParseResult({required this.task, required this.status});
+  const ParseResult({
+    required this.task,
+    required this.status,
+    this.httpStatus,
+    this.errorDetail,
+  });
 
   final TrackerTask task;
   final ParseStatus status;
+  final int? httpStatus;
+  final String? errorDetail;
 }
 
 class LlmService {
@@ -65,20 +72,23 @@ class LlmService {
           source: source,
         ),
         status: ParseStatus.missingApiKey,
+        errorDetail: 'GEMINI_API_KEY is empty or missing',
       );
     }
 
+    final iconKeys = iconService.availableKeys.join(', ');
+    final categories = kTaskCategories.join(', ');
     final prompt =
         '''
 You are a task extraction service.
 Return ONLY valid JSON with keys:
 - title (string)
-- category (one of work, health, personal, study, errands, focus)
+- category (string): Extract the specific category/project mentioned in the text if any. If none is mentioned, use the most appropriate one from this list: [$categories].
 - date (YYYY-MM-DD)
 - start_time (HH:MM or null)
 - duration_minutes (integer)
 - summary (string)
-- icon_key (snake_case string)
+- icon_key (one of: $iconKeys)
 
 Input text: "$text"
 Default date: ${_dateString(defaultDate)}
@@ -120,7 +130,28 @@ Default date: ${_dateString(defaultDate)}
             status: ParseStatus.success,
           );
         }
+        return ParseResult(
+          task: _fallbackParse(
+            text: text,
+            defaultDate: defaultDate,
+            source: source,
+          ),
+          status: ParseStatus.geminiUnreachable,
+          httpStatus: response.statusCode,
+          errorDetail:
+              'Gemini returned success status but no valid JSON payload',
+        );
       }
+      return ParseResult(
+        task: _fallbackParse(
+          text: text,
+          defaultDate: defaultDate,
+          source: source,
+        ),
+        status: ParseStatus.geminiUnreachable,
+        httpStatus: response.statusCode,
+        errorDetail: _extractGeminiError(response.body),
+      );
     } catch (_) {
       // Fallback below.
     }
@@ -132,7 +163,30 @@ Default date: ${_dateString(defaultDate)}
         source: source,
       ),
       status: ParseStatus.geminiUnreachable,
+      errorDetail: 'Network/transport error while calling Gemini',
     );
+  }
+
+  String _extractGeminiError(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map<String, dynamic>) {
+          final message = error['message'] as String?;
+          final status = error['status'] as String?;
+          if (message != null && status != null) {
+            return '$status: $message';
+          }
+          if (message != null) return message;
+        }
+      }
+    } catch (_) {
+      // Use raw body fallback.
+    }
+    final compact = body.replaceAll('\n', ' ').trim();
+    if (compact.isEmpty) return 'Empty error response';
+    return compact.length > 220 ? '${compact.substring(0, 220)}...' : compact;
   }
 
   Map<String, dynamic>? _extractGeminiJson(Map<String, dynamic> response) {

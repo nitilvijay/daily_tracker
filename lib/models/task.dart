@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-const kTaskCategories = <String>{
+const kTaskCategories = [
   'work',
   'health',
   'personal',
   'study',
   'errands',
   'focus',
-};
+];
 
 class TrackerTask {
   TrackerTask({
@@ -78,9 +78,6 @@ class TrackerTask {
 
   String? validate() {
     if (title.trim().isEmpty) return 'Title cannot be empty';
-    if (!kTaskCategories.contains(category)) {
-      return 'Category is invalid';
-    }
     if (durationMinutes < 5 || durationMinutes > 1440) {
       return 'Duration must be between 5 and 1440 minutes';
     }
