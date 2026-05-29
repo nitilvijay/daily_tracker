@@ -35,16 +35,19 @@ final connectivityProvider = StreamProvider<List<ConnectivityResult>>((ref) {
   return Connectivity().onConnectivityChanged;
 });
 
+final geminiStatusProvider = StateProvider<ParseStatus>((ref) => ParseStatus.success);
+
 final tasksControllerProvider =
     StateNotifierProvider<TasksController, List<TrackerTask>>((ref) {
       return TasksController(
         storage: ref.read(storageServiceProvider),
         llmService: ref.read(llmServiceProvider),
+        ref: ref,
       );
     });
 
 final goalsControllerProvider =
-    StateNotifierProvider<GoalsController, List<DailyGoal>>((ref) {
+    StateNotifierProvider<GoalsController, List<Goal>>((ref) {
       return GoalsController(storage: ref.read(storageServiceProvider));
     });
 
@@ -52,12 +55,15 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
   TasksController({
     required StorageService storage,
     required LlmService llmService,
+    required Ref ref,
   }) : _storage = storage,
        _llmService = llmService,
+       _ref = ref,
        super(const []);
 
   final StorageService _storage;
   final LlmService _llmService;
+  final Ref _ref;
 
   Future<void> load() async {
     state = _storage.allTasks();
@@ -66,15 +72,17 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
   Future<ParseResult> parseInput({
     required String text,
     required String source,
-  }) {
-    return _llmService.parseTask(
+  }) async {
+    final result = await _llmService.parseTask(
       text: text,
       defaultDate: DateTime.now(),
       source: source,
     );
+    _ref.read(geminiStatusProvider.notifier).state = result.status;
+    return result;
   }
 
-  Future<void> saveParsedTask({
+  Future<TrackerTask> saveParsedTask({
     required ParseResult result,
     String? goalId,
   }) async {
@@ -90,6 +98,12 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
       );
     }
     await load();
+    return task;
+  }
+
+  Future<void> updateTask(TrackerTask task) async {
+    await _storage.putTask(task);
+    await load();
   }
 
   Future<void> processQueue() async {
@@ -103,6 +117,7 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
         defaultDate: DateTime.now(),
         source: source,
       );
+      _ref.read(geminiStatusProvider.notifier).state = result.status;
       final parsed = result.task;
       final taskId = item['task_id'] as String?;
       if (parsed.syncStatus == 'pending_parse') continue;
@@ -121,7 +136,31 @@ class TasksController extends StateNotifier<List<TrackerTask>> {
   }
 }
 
-class GoalsController extends StateNotifier<List<DailyGoal>> {
+final topCategoriesProvider = Provider<List<String>>((ref) {
+  final tasks = ref.watch(tasksControllerProvider);
+  if (tasks.isEmpty) return kTaskCategories;
+
+  final counts = <String, int>{};
+  for (final task in tasks) {
+    counts.update(task.category, (v) => v + 1, ifAbsent: () => 1);
+  }
+
+  final sorted = counts.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+
+  final top = sorted.map((e) => e.key).take(8).toList();
+
+  // Ensure default categories are available if not in top
+  for (final def in kTaskCategories) {
+    if (!top.contains(def) && top.length < 10) {
+      top.add(def);
+    }
+  }
+
+  return top;
+});
+
+class GoalsController extends StateNotifier<List<Goal>> {
   GoalsController({required StorageService storage})
     : _storage = storage,
       super(const []);
@@ -129,11 +168,16 @@ class GoalsController extends StateNotifier<List<DailyGoal>> {
   final StorageService _storage;
 
   Future<void> load() async {
-    state = _storage.allGoals().map(DailyGoal.fromMap).toList();
+    state = _storage.allGoals().map(Goal.fromMap).toList();
   }
 
-  Future<void> addGoal(DailyGoal goal) async {
+  Future<void> addGoal(Goal goal) async {
     await _storage.putGoal(goal.toMap());
+    await load();
+  }
+
+  Future<void> deleteGoal(String id) async {
+    await _storage.deleteGoal(id);
     await load();
   }
 }

@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../models/task.dart';
+import '../state/providers.dart';
 
-class TaskEditDialog extends StatefulWidget {
+class TaskEditDialog extends ConsumerStatefulWidget {
   const TaskEditDialog({super.key, required this.task});
 
   final TrackerTask task;
 
   @override
-  State<TaskEditDialog> createState() => _TaskEditDialogState();
+  ConsumerState<TaskEditDialog> createState() => _TaskEditDialogState();
 }
 
-class _TaskEditDialogState extends State<TaskEditDialog> {
+class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _summaryController;
   late final TextEditingController _durationController;
@@ -65,6 +67,8 @@ class _TaskEditDialogState extends State<TaskEditDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final topCategories = ref.watch(topCategoriesProvider);
+
     return AlertDialog(
       title: const Text('Edit Task'),
       content: SingleChildScrollView(
@@ -94,10 +98,18 @@ class _TaskEditDialogState extends State<TaskEditDialog> {
               ),
             ),
             const SizedBox(height: 8),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Frequently used categories:',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ),
+            const SizedBox(height: 4),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: kTaskCategories.map((c) {
+                children: topCategories.map((c) {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
                     child: ActionChip(
