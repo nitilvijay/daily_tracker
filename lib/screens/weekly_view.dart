@@ -3,22 +3,23 @@ import 'package:intl/intl.dart';
 
 import '../models/task.dart';
 import '../screens/day_timeline_screen.dart';
+import '../services/duration_formatter.dart';
 import '../services/icon_service.dart';
-import '../widgets/category_totals.dart';
+import '../widgets/category_chart_dialog.dart';
 
 class WeeklyView extends StatelessWidget {
   const WeeklyView({
     super.key,
     required this.tasks,
     required this.iconService,
+    required this.onEdit,
     required this.onDelete,
-    required this.showSummary,
   });
 
   final List<TrackerTask> tasks;
   final IconService iconService;
+  final Future<void> Function(TrackerTask task) onEdit;
   final Future<void> Function(String id) onDelete;
-  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,26 @@ class WeeklyView extends StatelessWidget {
 
     return ListView(
       children: [
-        CategoryTotals(tasks: weekTasks, title: 'Weekly category totals'),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: OutlinedButton.icon(
+            onPressed: () => showDialog(
+              context: context,
+              builder: (context) => CategoryChartDialog(
+                tasks: weekTasks,
+                title: 'Weekly Category Totals',
+              ),
+            ),
+            icon: const Icon(Icons.donut_large),
+            label: const Text('View Category Chart'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
         ...List.generate(7, (index) {
           final date = DateTime(start.year, start.month, start.day + index);
           final total = weekTasks
@@ -46,7 +66,7 @@ class WeeklyView extends StatelessWidget {
               .fold<int>(0, (sum, t) => sum + t.durationMinutes);
           return ListTile(
             title: Text(DateFormat('EEE, MMM d').format(date)),
-            subtitle: Text('${total}m logged'),
+            subtitle: Text('${formatDuration(total)} logged'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -54,8 +74,8 @@ class WeeklyView extends StatelessWidget {
                   date: date,
                   tasks: tasks,
                   iconService: iconService,
+                  onEdit: onEdit,
                   onDelete: onDelete,
-                  showSummary: showSummary,
                 ),
               ),
             ),
