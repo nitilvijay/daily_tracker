@@ -2,22 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../models/task.dart';
 import '../screens/day_timeline_screen.dart';
+import '../services/duration_formatter.dart';
 import '../services/icon_service.dart';
-import '../widgets/category_totals.dart';
+import '../widgets/category_chart_dialog.dart';
 
 class MonthlyView extends StatelessWidget {
   const MonthlyView({
     super.key,
     required this.tasks,
     required this.iconService,
+    required this.onEdit,
     required this.onDelete,
-    required this.showSummary,
   });
 
   final List<TrackerTask> tasks;
   final IconService iconService;
+  final Future<void> Function(TrackerTask task) onEdit;
   final Future<void> Function(String id) onDelete;
-  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +39,26 @@ class MonthlyView extends StatelessWidget {
 
     return ListView(
       children: [
-        CategoryTotals(tasks: monthTasks, title: 'Monthly category totals'),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: OutlinedButton.icon(
+            onPressed: () => showDialog(
+              context: context,
+              builder: (context) => CategoryChartDialog(
+                tasks: monthTasks,
+                title: 'Monthly Category Totals',
+              ),
+            ),
+            icon: const Icon(Icons.donut_large),
+            label: const Text('View Category Chart'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(12),
           child: Wrap(
@@ -55,8 +75,8 @@ class MonthlyView extends StatelessWidget {
                       date: date,
                       tasks: tasks,
                       iconService: iconService,
+                      onEdit: onEdit,
                       onDelete: onDelete,
-                      showSummary: showSummary,
                     ),
                   ),
                 ),
@@ -72,7 +92,10 @@ class MonthlyView extends StatelessWidget {
                   child: Column(
                     children: [
                       Text('$day'),
-                      Text('${total}m', style: const TextStyle(fontSize: 11)),
+                      Text(
+                        formatDuration(total),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
